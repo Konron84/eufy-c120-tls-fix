@@ -1,5 +1,7 @@
 # Dumping and flashing the C120 (T8400X)
 
+**English** | [Italiano](flashing.it.md)
+
 ## Hardware
 
 - Board: `T8400-Main`, 2021-01-26
@@ -117,3 +119,7 @@ If you use it:
 - In-circuit SPI reading often fails because the SoC holds the bus; hold the SoC in reset or desolder.
 - Do not power the camera from two sources at once.
 - Keep a copy of the original dump in more than one place.
+
+---
+
+**AI disclosure:** this document was produced with the assistance of an AI coding agent (OpenCode); see the "AI disclosure" section in the [README](../README.md#ai-disclosure). The procedure was tested on a real eufy C120 (T8400X).

@@ -1,5 +1,7 @@
 # Diagnosis notes
 
+**English** | [Italiano](diagnosis.it.md)
+
 ## 1. Where the trust store comes from
 
 The main application `/system/bin/home_security` uses libcurl for the eufy cloud API. The relevant strings in the binary:
@@ -114,3 +116,7 @@ etc/cert.pem   1424 -> 2612 bytes (1 -> 2 certs)
 ```
 
 Everything else is byte-identical. The new `appfs` is about 2 KB larger; the partition has ~1.3 MB free.
+
+---
+
+**AI disclosure:** this document was produced with the assistance of an AI coding agent (OpenCode); see the "AI disclosure" section in the [README](../README.md#ai-disclosure). The commands above are reproducible so the claims can be verified independently.
