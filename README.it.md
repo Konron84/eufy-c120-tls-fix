@@ -2,7 +2,9 @@
 
 [English](README.md) | **Italiano**
 
-**Stato: confermato funzionante su hardware reale.** Una eufy Indoor Cam 2K C120 (T8400X, firmware 3.1.9.7) patchata con questo repository e flashatta in USB boot mode funziona di nuovo e si registra nell'app eufy.
+**Stato: confermato funzionante su hardware reale.** Una eufy Indoor Cam 2K C120 (T8400X, firmware 3.1.9.7) è stata dumpata e flashata con un **normale cavo micro-USB** facendo un **corto tra i pin 5–6 della flash SPI** (board aperta, nessun adattatore OTG, nessuna saldatura). Dopo il flash dell'immagine patchata la cam funziona di nuovo e si registra nell'app eufy. La stessa USB boot mode si può attivare **senza aprire la cam** usando un adattatore micro-USB OTG.
+
+**Non è garantito che duri:** vedi [Il fix sopravvive a un aggiornamento del firmware?](#il-fix-sopravvive-a-un-aggiornamento-del-firmware).
 
 > **Nota sull'IA:** questo progetto è stato sviluppato **con il supporto di un'IA**. Reverse engineering, patch, script e documentazione sono stati prodotti da un agente di coding IA (OpenCode) insieme a una persona, che ha fornito hardware e dump, ha flashato il firmware patchato e lo ha testato su una cam reale. I contenuti generati dall'IA possono comunque contenere errori: leggi gli script prima di eseguirli e conserva sempre il backup. Dettagli nella sezione [Nota sull'IA](#nota-sullia).
 
@@ -170,12 +172,12 @@ Il boot ROM dell'Ingenic T31 ha una **USB boot mode** permanente (USB ID `a108:c
 
 1. Fai prima un **backup completo** (lo stesso tool sa leggere la flash).
 2. Entra in USB boot mode:
-   - **metodo OTG:** adattatore micro-USB OTG + cavo USB-A to USB-A, oppure
-   - **metodo flash:** corto sui **pin 5 e 6** della flash SPI mentre colleghi il cavo USB.
+   - **metodo flash (testato):** con la board aperta, corto sui **pin 5 e 6** della flash SPI con una pinzetta mentre colleghi un normale cavo micro-USB al PC;
+   - **metodo OTG (senza smontare nulla):** adattatore micro-USB OTG + cavo USB-A to USB-A. Tutto — dump, flash e ripristino — si può fare così senza aprire la cam.
 3. Usa [webflash.thingino.com](https://webflash.thingino.com/) o [thingino-dfu](https://github.com/wltechblog/thingino-dfu) per scrivere `patched.bin`.
 4. Se il tool lo permette, rileggi e confronta lo sha256.
 
-Dettagli e pinout: [`docs/flashing.it.md`](docs/flashing.it.md) ([English](docs/flashing.md)).
+La cam riparata è stata dumpata e flashata con il metodo flash (normale cavo micro-USB + corto sui pin 5–6). Dettagli e pinout: [`docs/flashing.it.md`](docs/flashing.it.md) ([English](docs/flashing.md)).
 
 ## Verifica
 
@@ -186,6 +188,14 @@ Dettagli e pinout: [`docs/flashing.it.md`](docs/flashing.it.md) ([English](docs/
 Risultato atteso: `chain.pem: OK`.
 
 La catena live può cambiare di nuovo. Se succede, la procedura è la stessa: aggiungi la nuova root CA a `eufy.crt`.
+
+## Il fix sopravvive a un aggiornamento del firmware?
+
+**Non lo sappiamo.** La patch sta nella partizione `appfs` (`/system`). Un aggiornamento firmware di eufy può riscrivere `appfs` — o l'intera flash — ripristinando il bundle stock senza `Amazon Root CA 1`. Allo stesso modo, eufy potrebbe cambiare di nuovo i certificati con una root non presente nel bundle. Nessun aggiornamento firmware è stato testato con questa patch, quindi non c'è garanzia che il fix duri o sopravviva a un update.
+
+- Non dare per scontato che il fix sia permanente.
+- Dopo qualsiasi aggiornamento firmware ricontrolla la cam: se non si registra più, dumpa la flash ed esegui `./scripts/inspect_dump.sh dump.bin`; se lo stato è `stock`, riapplica la patch. Se il nuovo firmware di eufy contiene già la root Amazon, non serve fare nulla.
+- Se vuoi decidere tu quando cambia il firmware della cam, evita gli aggiornamenti automatici.
 
 ## Recupero
 
@@ -225,7 +235,11 @@ Questo progetto è **assistito da IA**:
 
 ## Disclaimer
 
-Ricerca non ufficiale, fatta dalla community. Nessuna affiliazione con eufy/Anker. Flashare firmware può brickare il dispositivo e invalida la garanzia. Usalo a tuo rischio. I certificati sono materiale pubblico; script e documentazione sono distribuiti con licenza MIT.
+Ricerca non ufficiale, fatta dalla community. Nessuna affiliazione con eufy/Anker.
+
+Questo repository e i suoi contenuti sono forniti **"così come sono", senza alcuna garanzia**, esplicita o implicita, con licenza MIT. Gli autori e i contributori **declinano ogni responsabilità** per qualsiasi danno, cam brickata, perdita di dati, perdita di registrazioni, problema di sicurezza, garanzia invalidata, problema legale o altra conseguenza diretta o indiretta derivante dall'uso di queste informazioni, degli script o del firmware patchato.
+
+Flashare firmware è rischioso, può brickare il dispositivo e invalida la garanzia. Lo fai a tuo rischio. Non c'è alcuna garanzia che il fix funzioni sulla tua unità, su altre versioni di firmware o altri modelli, né che continui a funzionare dopo un aggiornamento del firmware o un futuro cambio dei certificati. I certificati sono materiale pubblico; script e documentazione sono distribuiti con licenza MIT.
 
 ## Crediti
 

@@ -19,7 +19,9 @@ Il boot ROM Ingenic espone una modalità di recupero USB permanente. Il disposit
 USB ID a108:c309   Ingenic USB Boot Device
 ```
 
-### Metodo A — adattatore OTG (senza aprire la cam)
+### Metodo A — adattatore OTG (senza smontare nulla)
+
+È l'unico metodo che **non richiede di smontare nulla**: dump, flash e ripristino si possono fare tutti dalla porta micro-USB della cam senza aprirla. La cam riparata non è stata flashata così (ha usato il metodo B), ma la C120 supporta la USB boot mode OTG.
 
 Servono un **adattatore micro-USB OTG** e un **cavo USB-A to USB-A**.
 
@@ -31,7 +33,7 @@ Un normale cavo USB-A to micro-USB **non** funziona per questo metodo: l'adattat
 
 ### Metodo B — corto sui pin della flash (cam aperta)
 
-Funziona con un normale cavo micro-USB e non richiede l'adattatore OTG.
+Funziona con un normale cavo micro-USB e non richiede l'adattatore OTG. **È il metodo usato sulla C120 riparata**: normale cavo micro-USB e corto tra i pin 5–6 con una pinzetta, nessuna saldatura, nessun adattatore OTG.
 
 1. Cam scollegata.
 2. Inserisci il cavo micro-USB nella cam, lasciando scollegato il lato PC.
@@ -93,9 +95,17 @@ Se il tool sa scrivere una singola partizione, `appfs` parte da **0x6C0000** ed 
 
 ## Verifica dopo il flash
 
-- Lascia partire la cam e prova a registrarla nell'app eufy.
+- Lascia partire la cam e prova a registrarla nell'app eufy. Sulla C120 riparata, dopo il flash dell'immagine patchata con il metodo B, la cam si è registrata ed è tornata a funzionare normalmente.
 - Se fallisce ancora, controlla l'orologio: il certificato leaf Amazon attuale è valido dal **27 ottobre 2026**. Una cam con orologio sbagliato fallisce con un alert diverso (`bad_certificate` / `certificate_expired`).
 - Se hai accesso UART, la console del kernel è disabilitata (`console=null`), quindi vedi solo l'output di u-boot. I log dell'app finiscono su file nel dispositivo.
+
+## Aggiornamenti del firmware e durata del fix
+
+La patch sta nella partizione `appfs`. Un aggiornamento firmware di eufy può riscrivere `appfs` (o l'intera flash) e ripristinare il bundle stock senza `Amazon Root CA 1`; eufy potrebbe anche cambiare di nuovo i certificati. **Non sappiamo se il fix sopravviverà a un futuro aggiornamento, né per quanto** — nessun aggiornamento firmware è stato testato con questa patch.
+
+- Non dare per scontato che il fix sia permanente.
+- Dopo qualsiasi aggiornamento firmware, se la cam non si registra più, dumpa di nuovo la flash ed esegui `./scripts/inspect_dump.sh dump.bin`. Se riporta `stock`, riapplica la patch; se il nuovo firmware contiene già la root Amazon, non serve nulla.
+- Se vuoi decidere tu quando cambia il firmware della cam, evita gli aggiornamenti automatici.
 
 ## Recupero
 
@@ -119,6 +129,7 @@ Se la usi:
 - La lettura SPI in-circuit spesso fallisce perché il SoC tiene il bus; tieni il SoC in reset o dissalda.
 - Non alimentare la cam da due fonti contemporaneamente.
 - Tieni una copia del dump originale in più di un posto.
+- Nessuna garanzia e nessuna responsabilità: flashare è a tuo rischio, vedi il disclaimer nel [README](../README.it.md#disclaimer).
 
 ---
 

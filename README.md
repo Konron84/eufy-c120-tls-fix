@@ -2,7 +2,9 @@
 
 **English** | [Italiano](README.it.md)
 
-**Status: confirmed working on hardware.** A eufy Indoor Cam 2K C120 (T8400X, firmware 3.1.9.7) patched with this repository and flashed in USB boot mode works normally again and registers in the eufy app.
+**Status: confirmed working on hardware.** A eufy Indoor Cam 2K C120 (T8400X, firmware 3.1.9.7) was dumped and flashed with a **normal micro-USB cable** by **shorting pins 5–6 of the SPI flash** (board open, no OTG adapter, no soldering). After flashing the patched image the camera works normally again and registers in the eufy app. The same USB boot mode can be entered **without opening the camera** using a micro-USB OTG adapter.
+
+**Not guaranteed to last:** see [Will the fix survive a firmware update?](#will-the-fix-survive-a-firmware-update).
 
 > **AI disclosure:** this project was developed **with AI assistance**. Reverse engineering, patch, scripts and documentation were produced by an AI coding agent (OpenCode) together with a human, who provided the hardware and the dump, flashed the patched firmware and tested it on a real camera. AI-generated content can still contain errors: read the scripts before running them and always keep your backup. Details in [AI disclosure](#ai-disclosure).
 
@@ -170,12 +172,12 @@ The Ingenic T31 boot ROM has a permanent **USB boot mode** (USB ID `a108:c309`).
 
 1. Make a **full backup** first (the same tool can read the flash).
 2. Enter USB boot mode:
-   - **OTG method:** micro-USB OTG adapter + USB-A to USB-A cable, or
-   - **flash method:** short **pins 5 and 6** of the SPI flash while plugging the USB cable in.
+   - **flash method (tested):** with the board open, short **pins 5 and 6** of the SPI flash with tweezers while plugging a normal micro-USB cable into the PC;
+   - **OTG method (no disassembly):** micro-USB OTG adapter + USB-A to USB-A cable. Everything — dump, flash and restore — can be done this way without opening the camera.
 3. Use [webflash.thingino.com](https://webflash.thingino.com/) or [thingino-dfu](https://github.com/wltechblog/thingino-dfu) to write `patched.bin`.
 4. Read back and compare the sha256 if your tool supports it.
 
-Details and pinout: [`docs/flashing.md`](docs/flashing.md) ([Italiano](docs/flashing.it.md)).
+The repaired camera was dumped and flashed with the flash method (normal micro-USB cable + short on pins 5–6). Details and pinout: [`docs/flashing.md`](docs/flashing.md) ([Italiano](docs/flashing.it.md)).
 
 ## Verification
 
@@ -186,6 +188,14 @@ Details and pinout: [`docs/flashing.md`](docs/flashing.md) ([Italiano](docs/flas
 Expected: `chain.pem: OK`.
 
 Note that the live chain can change again. If it does, the same procedure applies: append the new root CA to `eufy.crt`.
+
+## Will the fix survive a firmware update?
+
+**We don't know.** The patch lives in the `appfs` partition (`/system`). An eufy firmware update can rewrite `appfs` — or the whole flash — restoring the stock bundle without `Amazon Root CA 1`. Likewise, eufy could rotate its certificates again to a root that is not in the bundle. No firmware update has been tested with this patch, so there is no guarantee that the fix will last or survive an update.
+
+- Do not assume the fix is permanent.
+- After any firmware update, re-check the camera: if it stops registering again, dump the flash and run `./scripts/inspect_dump.sh dump.bin`; if the status is `stock`, re-apply the patch. If eufy's new firmware already contains the Amazon root, nothing needs to be done.
+- If you want to control when the camera firmware changes, avoid automatic updates.
 
 ## Recovery
 
@@ -225,7 +235,11 @@ This project is **AI-assisted**:
 
 ## Disclaimer
 
-Unofficial, community research. Not affiliated with eufy/Anker. Flashing firmware can brick your device and voids the warranty. Use at your own risk. Certificates are public material; the scripts and documentation are provided under the MIT license.
+Unofficial, community research. Not affiliated with eufy/Anker.
+
+This repository and its contents are provided **"as is", without warranty of any kind**, express or implied, under the MIT license. The authors and contributors accept **no responsibility or liability** for any damage, bricked camera, data loss, lost recordings, security issue, voided warranty, legal issue or any other direct or indirect consequence arising from the use of this information, the scripts or the patched firmware.
+
+Flashing firmware is risky, may brick your device and voids the warranty. You do so at your own risk. No guarantee is given that the fix works on your unit, on other firmware versions or models, or that it will keep working after a firmware update or a future certificate change. Certificates are public material; the scripts and documentation are provided under the MIT license.
 
 ## Credits
 

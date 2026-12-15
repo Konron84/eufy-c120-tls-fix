@@ -21,6 +21,8 @@ USB ID a108:c309   Ingenic USB Boot Device
 
 ### Method A — OTG adapter (no disassembly)
 
+This is the only method that requires **no disassembly at all**: dump, flash and restore can all be done through the camera's micro-USB port without opening it. The repaired camera was not flashed this way (it used Method B), but the C120 supports OTG USB boot mode.
+
 You need a **micro-USB OTG adapter** and a **USB-A to USB-A cable**.
 
 1. Connect the OTG adapter to the camera's micro-USB port.
@@ -31,7 +33,7 @@ A normal USB-A to micro-USB cable will **not** work for this method: the OTG ada
 
 ### Method B — short the flash pins (board open)
 
-Works with a normal micro-USB cable and does not need an OTG adapter.
+Works with a normal micro-USB cable and does not need an OTG adapter. **This is the method used on the repaired C120**: a normal micro-USB cable and a short across pins 5–6 with tweezers, no soldering, no OTG adapter.
 
 1. Camera unplugged.
 2. Plug the micro-USB cable into the camera, leave the PC end disconnected.
@@ -93,9 +95,17 @@ If your tool supports writing a single partition, `appfs` starts at **0x6C0000**
 
 ## Verify after flashing
 
-- Let the camera boot and try to register in the eufy app.
+- Let the camera boot and try to register in the eufy app. On the repaired C120 the camera registered and worked normally again after flashing the patched image with Method B.
 - If it still fails, check the clock: the current Amazon leaf certificate is valid from **2026-10-27**. A camera with a wrong clock fails with a different alert (`bad_certificate` / `certificate_expired`).
 - If you have UART access, the kernel console is disabled (`console=null`), so you only get u-boot output. The app logs go to files on the device.
+
+## Firmware updates and durability
+
+The patch lives in the `appfs` partition. An eufy firmware update can rewrite `appfs` (or the whole flash) and restore the stock bundle without `Amazon Root CA 1`; eufy could also rotate its certificates again. **We don't know whether, or for how long, the fix will survive a future update** — no firmware update has been tested with this patch.
+
+- Do not assume the fix is permanent.
+- After any firmware update, if the camera stops registering, dump the flash again and run `./scripts/inspect_dump.sh dump.bin`. If it reports `stock`, re-apply the patch; if the new firmware already includes the Amazon root, nothing is needed.
+- If you want to control when the camera firmware changes, avoid automatic updates.
 
 ## Recovery
 
@@ -119,6 +129,7 @@ If you use it:
 - In-circuit SPI reading often fails because the SoC holds the bus; hold the SoC in reset or desolder.
 - Do not power the camera from two sources at once.
 - Keep a copy of the original dump in more than one place.
+- No warranty and no liability: flashing is at your own risk, see the disclaimer in the [README](../README.md#disclaimer).
 
 ---
 
