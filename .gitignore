@@ -1,0 +1,10 @@
+# Never commit camera dumps, extracted filesystems or personal data
+*.bin
+*.sqfs
+*.img
+!certs/*.pem
+dump/
+appfs/
+rootfs/
+*.log
+.DS_Store
