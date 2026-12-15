@@ -50,7 +50,7 @@ Pinout SOP-8 (pin 1 = pallino, numerazione antioraria):
         └─────┘
 ```
 
-I pin 5 e 6 sono i due pin nell'angolo diagonalmente opposto al pallino (in basso a destra quando il pallino è in alto a sinistra).
+I pin 5 e 6 sono i due pin nell'angolo diagonalmente opposto al pallino (in basso a destra quando il pallino è in alto a sinistra). Foto annotata della board C120 reale: [`img/flash-pins-annotated.jpg`](img/flash-pins-annotated.jpg).
 
 Cortocircuita **solo** i pin 5 e 6 della flash. Non cortocircuitare il SoC o altri chip e non cortocircuitare mai 5 V con GND.
 

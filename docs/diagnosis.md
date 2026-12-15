@@ -36,7 +36,7 @@ So `/system/etc/eufy.crt` is the **CA bundle** for the cloud connection. Every c
 
 ## 2. Contents of the original bundle
 
-`/system/etc/eufy.crt` (7015 bytes, 4 certificates):
+`/system/etc/eufy.crt` (7015 bytes, 4 certificates; copy in [`stock/eufy.crt`](../stock/eufy.crt), sha256 `be725495969b2a3484bc3449d0a8d606ea7f747985587ca2766e8ef028708b7a`):
 
 ```
 0: subject=OU=Domain Control Validated, CN=*.eufylife.com
@@ -49,7 +49,7 @@ So `/system/etc/eufy.crt` is the **CA bundle** for the cloud connection. Every c
    issuer =self-signed
 ```
 
-`/system/etc/cert.pem` (1424 bytes, 1 certificate) is the Starfield Services Root CA G2, used by `kvsServer` for AWS KVS.
+`/system/etc/cert.pem` (1424 bytes, 1 certificate; copy in [`stock/cert.pem`](../stock/cert.pem), sha256 `870f56d009d8aeb95b716b0e7b0020225d542c4b283b9ed896edf97428d6712e`) is the Starfield Services Root CA G2, used by `kvsServer` for AWS KVS.
 
 ## 3. What the server sends today
 

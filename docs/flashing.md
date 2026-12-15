@@ -50,7 +50,7 @@ SOP-8 pinout (pin 1 = dot, numbering counter-clockwise):
         └─────┘
 ```
 
-Pins 5 and 6 are the two pins in the corner diagonally opposite the dot (bottom-right when the dot is top-left).
+Pins 5 and 6 are the two pins in the corner diagonally opposite the dot (bottom-right when the dot is top-left). Annotated photo of the actual C120 board: [`img/flash-pins-annotated.jpg`](img/flash-pins-annotated.jpg).
 
 Short **only** pins 5 and 6 of the flash. Do not short the SoC or other chips, and never short 5 V to GND.
 

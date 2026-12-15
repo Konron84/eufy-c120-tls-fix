@@ -14,11 +14,15 @@ After a factory reset, some **eufy Indoor Cam 2K C120 (T8400X)** cameras connect
 
 This repository contains:
 
-- the patched CA bundles (`patched/`)
+- the original and patched CA bundles (`stock/`, `patched/`)
 - the public Amazon root (`certs/`)
+- a reference manifest for firmware 3.1.9.7 (`stock/T8400X-3.1.9.7-manifest.txt`)
+- a script that inspects a dump and prints a shareable, privacy-safe summary (`scripts/inspect_dump.sh`)
 - a script that patches a stock 32 MiB dump (`scripts/patch_firmware.sh`)
 - a script that verifies the live eufy chain (`scripts/verify_chain.sh`)
-- technical notes in English (`docs/`) and Italian (`docs/*.it.md`)
+- technical notes in English (`docs/`) and Italian (`docs/*.it.md`), including [what is and is not published](docs/privacy.md)
+
+The full dump is **not** published and should not be published: see [`docs/privacy.md`](docs/privacy.md).
 
 ---
 
@@ -138,8 +142,15 @@ On macOS, `squashfs-tools` can be built from source or installed with MacPorts/H
 git clone https://github.com/Konron84/eufy-c120-tls-fix.git
 cd eufy-c120-tls-fix
 
+# 1. inspect your dump (local details, plus a shareable summary)
+./scripts/inspect_dump.sh stock_dump.bin
+./scripts/inspect_dump.sh --manifest stock_dump.bin
+
+# 2. build the patched image
 ./scripts/patch_firmware.sh stock_dump.bin patched.bin
 ```
+
+`inspect_dump.sh` checks the size and layout, detects the firmware version, the squashfs parameters and the certificate state (stock vs patched). With `--manifest` it prints only the firmware version, hashes of the generic partitions and certificate fingerprints — safe to paste in an issue, no device-specific partition is hashed or printed. Compare it with `stock/T8400X-3.1.9.7-manifest.txt` to confirm you have the same stock firmware.
 
 The script:
 
@@ -189,7 +200,15 @@ A full flash dump contains:
 - device keys / `nv` data
 - Wi-Fi credentials and account binding data
 
-**Never publish a full dump or the extracted `appfs`/`rootfs`.** This repository only ships public certificates and scripts.
+**Never publish a full dump, the full-dump sha256, or the extracted `appfs`/`rootfs`.** The generic firmware is eufy's proprietary code and `appfs` also ships a bundled private key (`/system/bin/priv.key`), so the firmware is not redistributed here either.
+
+To share something useful about your camera, run:
+
+```bash
+./scripts/inspect_dump.sh --manifest dump.bin
+```
+
+and post that output. It contains only the firmware version, hashes of the generic partitions (`boot`, `kernel`, `root`, `appfs`, `recovery`), squashfs metadata and certificate fingerprints. Full details: [`docs/privacy.md`](docs/privacy.md).
 
 ## Alternative: Thingino
 

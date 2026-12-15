@@ -1,0 +1,230 @@
+#!/usr/bin/env bash
+#
+# Inspect an eufy Indoor Cam 2K C120 (T8400X) 32 MiB flash dump.
+#
+# With --manifest it prints a shareable summary: partition map, hashes of the
+# generic firmware partitions and the appfs certificate status. Device-specific
+# partitions (nv, data, userdata, ...) are listed by name but never hashed or
+# dumped, so the output contains no personal data and can be posted in an issue.
+#
+# Usage: ./scripts/inspect_dump.sh [--manifest] <dump.bin>
+#
+set -euo pipefail
+
+SIZE=33554432
+DUMP=""
+MANIFEST=0
+
+for arg in "$@"; do
+    case "$arg" in
+        --manifest) MANIFEST=1 ;;
+        -h|--help)
+            echo "usage: $0 [--manifest] <dump.bin>"
+            exit 0
+            ;;
+        *)
+            [ -z "$DUMP" ] || { echo "ERROR: too many arguments" >&2; exit 1; }
+            DUMP="$arg"
+            ;;
+    esac
+done
+
+[ -n "$DUMP" ] || { echo "ERROR: usage: $0 [--manifest] <dump.bin>" >&2; exit 1; }
+[ -f "$DUMP" ] || { echo "ERROR: input not found: $DUMP" >&2; exit 1; }
+
+filesize() { stat -f%z "$1" 2>/dev/null || stat -c%s "$1"; }
+
+sha256_stream() {
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi
+}
+
+sha256_file() { sha256_stream < "$1" | awk '{print $1}'; }
+
+range_sha_kb() { # file offset_kb size_kb
+    dd if="$1" bs=1024 skip="$2" count="$3" 2>/dev/null \
+        | sha256_stream | awk '{print $1}'
+}
+
+hex4() { od -An -tx1 -j "$2" -N 4 "$1" | tr -d ' \n' | tr 'A-F' 'a-f'; }
+
+u16() { od -An -tu2 -j "$2" -N 2 "$1" | tr -d ' '; }
+u32() { od -An -tu4 -j "$2" -N 4 "$1" | tr -d ' '; }
+
+type_of() {
+    case "$1" in
+        68737173) echo "squashfs" ;;
+        27051956) echo "uImage" ;;
+        abababab) echo "empty" ;;
+        ffffffff) echo "empty" ;;
+        *) echo "0x$1" ;;
+    esac
+}
+
+comp_name() {
+    case "$1" in
+        1) echo gzip ;; 2) echo lzma ;; 3) echo lzo ;;
+        4) echo xz ;; 5) echo lz4 ;; 6) echo zstd ;;
+        *) echo "unknown($1)" ;;
+    esac
+}
+
+fs_kb="$(filesize "$DUMP")"
+[ "$fs_kb" = "$SIZE" ] || {
+    echo "ERROR: input must be exactly $SIZE bytes (32 MiB); got $fs_kb" >&2
+    echo "       A 16 MiB dump is truncated and cannot be used." >&2
+    exit 1
+}
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/eufy-inspect.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+
+# Known C120 (T31X) layout, from bootargs mtdparts:
+#   256k(boot),2560k(kernel),4096k(root),14336k(appfs),6912k(recovery),
+#   2816k(data),512k(userdata),512k(userdatabak),256k(nv),256k(nvbak),-(recoverydata)
+P_NAMES="boot kernel root appfs recovery data userdata userdatabak nv nvbak recoverydata"
+P_OFF=(0 256 2816 6912 21248 28160 30976 31488 32000 32256 32512)
+P_KB=(256 2560 4096 14336 6912 2816 512 512 256 256 1024)
+P_SHARE=(1 1 1 1 1 0 0 0 0 0 0)
+
+ROOT_KB=2816
+APPFS_KB=6912
+
+# Extract the generic partitions we need for version/cert checks.
+dd if="$DUMP" of="$WORK/root.sqfs"  bs=1024 skip=$ROOT_KB  count=4096  2>/dev/null
+dd if="$DUMP" of="$WORK/appfs.sqfs" bs=1024 skip=$APPFS_KB count=14336 2>/dev/null
+
+# ---- optional extra info (needs unsquashfs) --------------------------------
+HAS_UNSQUASHFS=0
+command -v unsquashfs >/dev/null 2>&1 && HAS_UNSQUASHFS=1
+
+VERSION=""
+CERT_EUFY_N="" CERT_EUFY_SHA="" CERT_EUFY_AMAZON=""
+CERT_PEM_N=""  CERT_PEM_SHA=""  CERT_PEM_AMAZON=""
+
+if [ "$HAS_UNSQUASHFS" = 1 ]; then
+    VERSION="$(unsquashfs -cat "$WORK/root.sqfs" etc/version 2>/dev/null \
+        | tr '\n' ' ' | sed 's/ *$//' || true)"
+
+    unsquashfs -cat "$WORK/appfs.sqfs" etc/eufy.crt > "$WORK/eufy.crt" 2>/dev/null || true
+    unsquashfs -cat "$WORK/appfs.sqfs" etc/cert.pem > "$WORK/cert.pem" 2>/dev/null || true
+
+    has_amazon_root() {
+        openssl crl2pkcs7 -nocrl -certfile "$1" 2>/dev/null \
+            | openssl pkcs7 -print_certs -noout 2>/dev/null \
+            | grep -q 'Amazon Root CA 1'
+    }
+
+    if [ -s "$WORK/eufy.crt" ]; then
+        CERT_EUFY_N="$(grep -c 'BEGIN CERTIFICATE' "$WORK/eufy.crt" || true)"
+        CERT_EUFY_SHA="$(sha256_file "$WORK/eufy.crt")"
+        if has_amazon_root "$WORK/eufy.crt"; then CERT_EUFY_AMAZON=yes; else CERT_EUFY_AMAZON=no; fi
+    fi
+    if [ -s "$WORK/cert.pem" ]; then
+        CERT_PEM_N="$(grep -c 'BEGIN CERTIFICATE' "$WORK/cert.pem" || true)"
+        CERT_PEM_SHA="$(sha256_file "$WORK/cert.pem")"
+        if has_amazon_root "$WORK/cert.pem"; then CERT_PEM_AMAZON=yes; else CERT_PEM_AMAZON=no; fi
+    fi
+fi
+
+# ---- squashfs info for root/appfs -----------------------------------------
+sq_info() { # offset_kb -> "inodes=.. block=.. comp=.. bytes_used=.."
+    local base=$(( $1 * 1024 ))
+    local inodes block comp used
+    inodes="$(u32 "$DUMP" $(( base + 4 )))"
+    block="$(u32 "$DUMP" $(( base + 12 )))"
+    comp="$(comp_name "$(u16 "$DUMP" $(( base + 20 )))")"
+    used="$(u32 "$DUMP" $(( base + 40 )))"
+    echo "inodes=$inodes block=$block comp=$comp bytes_used=$used"
+}
+
+if [ "$MANIFEST" = 1 ]; then
+    # ---------------- shareable manifest ----------------
+    echo "# eufy C120 (T8400X) dump manifest"
+    echo "# generated by scripts/inspect_dump.sh --manifest"
+    echo "# device-specific data is NOT included (see docs/privacy.md)"
+    echo
+    echo "dump_size_bytes: $SIZE"
+    echo "dump_sha256: omitted   # full-dump hash is not shareable: it covers device data"
+    if [ -n "$VERSION" ]; then
+        echo "firmware_version: $VERSION"
+    elif [ "$HAS_UNSQUASHFS" = 0 ]; then
+        echo "firmware_version: unknown   # install squashfs-tools to read etc/version"
+    fi
+    echo
+    echo "# Generic firmware partitions (safe to share):"
+    printf "%-10s %-10s %-12s %-9s %s\n" "partition" "offset" "size_bytes" "type" "sha256"
+    for i in $(seq 0 4); do
+        name="$(echo "$P_NAMES" | awk -v k=$(( i + 1 )) '{print $k}')"
+        off="${P_OFF[$i]}"
+        kb="${P_KB[$i]}"
+        magic="$(hex4 "$DUMP" $(( off * 1024 )))"
+        printf "%-10s %-10s %-12s %-9s %s\n" "$name" "$(printf '0x%06X' $(( off * 1024 )))" $(( kb * 1024 )) "$(type_of "$magic")" "$(range_sha_kb "$DUMP" "$off" "$kb")"
+    done
+    echo
+    echo "root_squashfs: $(sq_info $ROOT_KB)"
+    echo "appfs_squashfs: $(sq_info $APPFS_KB)"
+    if [ "$HAS_UNSQUASHFS" = 1 ]; then
+        echo
+        echo "# appfs certificates (public material):"
+        echo "etc/eufy.crt: certs=${CERT_EUFY_N:-?} amazon_root_ca_1=${CERT_EUFY_AMAZON:-?} sha256=${CERT_EUFY_SHA:-?}"
+        echo "etc/cert.pem: certs=${CERT_PEM_N:-?} amazon_root_ca_1=${CERT_PEM_AMAZON:-?} sha256=${CERT_PEM_SHA:-?}"
+        echo
+        if [ "$CERT_EUFY_AMAZON" = yes ] && [ "$CERT_PEM_AMAZON" = yes ]; then
+            echo "status: patched (Amazon Root CA 1 present)"
+        elif [ "$CERT_EUFY_AMAZON" = no ] || [ "$CERT_PEM_AMAZON" = no ]; then
+            echo "status: stock (Amazon Root CA 1 missing: patch needed)"
+        else
+            echo "status: unknown"
+        fi
+    else
+        echo
+        echo "# appfs certificates: skipped (unsquashfs not found)"
+    fi
+    echo
+    echo "# Device-specific partitions NOT included (do not share):"
+    echo "#   data, userdata, userdatabak, nv, nvbak, recoverydata"
+    echo "#   (may contain MAC, serial, keys, Wi-Fi and account data)"
+    exit 0
+fi
+
+# ---------------- verbose local report ----------------
+echo "file:   $DUMP"
+echo "size:   $SIZE bytes"
+echo "sha256: $(sha256_file "$DUMP")"
+echo
+printf "%-13s %-10s %-10s %-9s %s\n" "partition" "offset" "size" "type" "sha256"
+for i in $(seq 0 10); do
+    name="$(echo "$P_NAMES" | awk -v k=$(( i + 1 )) '{print $k}')"
+    off="${P_OFF[$i]}"
+    kb="${P_KB[$i]}"
+    magic="$(hex4 "$DUMP" $(( off * 1024 )))"
+    printf "%-13s 0x%06X %7d KiB %-9s %s\n" "$name" $(( off * 1024 )) "$kb" "$(type_of "$magic")" "$(range_sha_kb "$DUMP" "$off" "$kb")"
+done
+echo
+if [ "$(hex4 "$DUMP" $(( ROOT_KB * 1024 )))" = 68737173 ] && \
+   [ "$(hex4 "$DUMP" $(( APPFS_KB * 1024 )))" = 68737173 ]; then
+    echo "layout:   OK (squashfs at root 0x2C0000 and appfs 0x6C0000)"
+else
+    echo "layout:   UNEXPECTED (expected squashfs at root 0x2C0000 and appfs 0x6C0000)"
+fi
+echo "root:     $(sq_info $ROOT_KB)"
+echo "appfs:    $(sq_info $APPFS_KB)"
+if [ -n "$VERSION" ]; then
+    echo "version:  $VERSION"
+fi
+if [ "$HAS_UNSQUASHFS" = 1 ]; then
+    echo "eufy.crt: ${CERT_EUFY_N:-?} certs, Amazon Root CA 1: ${CERT_EUFY_AMAZON:-?}, sha256 ${CERT_EUFY_SHA:-?}"
+    echo "cert.pem: ${CERT_PEM_N:-?} certs, Amazon Root CA 1: ${CERT_PEM_AMAZON:-?}, sha256 ${CERT_PEM_SHA:-?}"
+    if [ "$CERT_EUFY_AMAZON" = yes ] && [ "$CERT_PEM_AMAZON" = yes ]; then
+        echo "status:   patched (Amazon Root CA 1 present)"
+    elif [ "$CERT_EUFY_AMAZON" = no ] || [ "$CERT_PEM_AMAZON" = no ]; then
+        echo "status:   stock (Amazon Root CA 1 missing: patch needed)"
+    fi
+else
+    echo "certs:    skipped (install squashfs-tools to inspect appfs)"
+fi
+echo
+echo "WARNING: this dump and its partitions contain device-specific data."
+echo "  Device-specific partitions: data, userdata, userdatabak, nv, nvbak, recoverydata"
+echo "  (MAC, serial, keys, Wi-Fi/account data). Never publish the full dump."
+echo "  To get a shareable summary run: $0 --manifest <dump.bin>"
