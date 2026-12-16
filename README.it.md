@@ -193,6 +193,8 @@ La catena live può cambiare di nuovo. Se succede, la procedura è la stessa: ag
 
 **Non lo sappiamo.** La patch sta nella partizione `appfs` (`/system`). Un aggiornamento firmware di eufy può riscrivere `appfs` — o l'intera flash — ripristinando il bundle stock senza `Amazon Root CA 1`. Allo stesso modo, eufy potrebbe cambiare di nuovo i certificati con una root non presente nel bundle. Nessun aggiornamento firmware è stato testato con questa patch, quindi non c'è garanzia che il fix duri o sopravviva a un update.
 
+**Stato del firmware (dicembre 2026):** per la C120 con T31X/SC3235 il firmware ufficiale più recente pubblicamente noto è **3.1.9.7** (build 2023-09-16, distribuito intorno al 3 ottobre 2023) e la cam non offre aggiornamenti. eufy non pubblica un changelog per modello e distribuisce gli OTA a ondate (l'assistenza può forzare un update con il numero di serie), quindi non è una prova assoluta che non esista una build più nuova — ma è la versione più recente vista in pubblico. Esiste un ramo diverso `2.2.0.0` per unità costruite con chip differenti durante la carenza di chip: è una revisione hardware diversa, non un 3.x più nuovo. La C120 risulta anche fuori produzione. In pratica ora non c'è un aggiornamento in arrivo che possa sovrascrivere la patch; questo non protegge da un futuro cambio dei certificati.
+
 - Non dare per scontato che il fix sia permanente.
 - Dopo qualsiasi aggiornamento firmware ricontrolla la cam: se non si registra più, dumpa la flash ed esegui `./scripts/inspect_dump.sh dump.bin`; se lo stato è `stock`, riapplica la patch. Se il nuovo firmware di eufy contiene già la root Amazon, non serve fare nulla.
 - Se vuoi decidere tu quando cambia il firmware della cam, evita gli aggiornamenti automatici.

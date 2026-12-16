@@ -193,6 +193,8 @@ Note that the live chain can change again. If it does, the same procedure applie
 
 **We don't know.** The patch lives in the `appfs` partition (`/system`). An eufy firmware update can rewrite `appfs` — or the whole flash — restoring the stock bundle without `Amazon Root CA 1`. Likewise, eufy could rotate its certificates again to a root that is not in the bundle. No firmware update has been tested with this patch, so there is no guarantee that the fix will last or survive an update.
 
+**Firmware status (December 2026):** for the T31X/SC3235 C120 the newest publicly known official firmware is **3.1.9.7** (build 2023-09-16, rolled out around 2023-10-03) and the camera offers no update. eufy does not publish a per-model changelog and rolls out OTA in waves (support can push an update using the serial number), so this is not absolute proof that no newer build exists — but it is the latest version seen in public. A different `2.2.0.0` branch exists for units built with different chips during the chip shortage: that is a different hardware revision, not a newer 3.x. The C120 also appears to be discontinued. Practically, there is no pending update to overwrite the patch right now; that does not protect against a future certificate rotation.
+
 - Do not assume the fix is permanent.
 - After any firmware update, re-check the camera: if it stops registering again, dump the flash and run `./scripts/inspect_dump.sh dump.bin`; if the status is `stock`, re-apply the patch. If eufy's new firmware already contains the Amazon root, nothing needs to be done.
 - If you want to control when the camera firmware changes, avoid automatic updates.

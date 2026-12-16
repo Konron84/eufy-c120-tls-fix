@@ -103,6 +103,8 @@ Se il tool sa scrivere una singola partizione, `appfs` parte da **0x6C0000** ed 
 
 La patch sta nella partizione `appfs`. Un aggiornamento firmware di eufy può riscrivere `appfs` (o l'intera flash) e ripristinare il bundle stock senza `Amazon Root CA 1`; eufy potrebbe anche cambiare di nuovo i certificati. **Non sappiamo se il fix sopravviverà a un futuro aggiornamento, né per quanto** — nessun aggiornamento firmware è stato testato con questa patch.
 
+A dicembre 2026 il firmware ufficiale più recente pubblicamente noto per la C120 con T31X/SC3235 è **3.1.9.7** (build 2023-09-16, distribuito intorno al 3 ottobre 2023) e la cam non offre aggiornamenti. eufy non pubblica un changelog per modello e distribuisce gli OTA a ondate, quindi non è una prova assoluta che non esista una build più nuova. Il ramo `2.2.0.0` appartiene a unità con chip diversi (carenza di chip), cioè a una revisione hardware diversa. La C120 risulta anche fuori produzione.
+
 - Non dare per scontato che il fix sia permanente.
 - Dopo qualsiasi aggiornamento firmware, se la cam non si registra più, dumpa di nuovo la flash ed esegui `./scripts/inspect_dump.sh dump.bin`. Se riporta `stock`, riapplica la patch; se il nuovo firmware contiene già la root Amazon, non serve nulla.
 - Se vuoi decidere tu quando cambia il firmware della cam, evita gli aggiornamenti automatici.
